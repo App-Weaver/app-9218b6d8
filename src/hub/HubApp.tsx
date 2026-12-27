@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Home from "@/app/page";
+import { TinselSketchApp } from "@/components/tinsel-sketch-app";
 import {
   createHubBridge,
   isEmbeddedInHub,
@@ -48,21 +48,23 @@ export function HubApp() {
     }
   }, []);
 
+  const roomMatch = /^\/room\/([A-Za-z0-9]+)/.exec(pathname);
+
   return (
     <HubNavigationProvider value={navigate}>
       {pathname === "/auth" ? (
         <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#FFFDF7]/80">
             {hubSession
               ? `Signed in via Game Hub as ${hubSession.user.name || hubSession.user.email}. Manage your account from the Game Hub lobby.`
-              : "Sign in from the Game Hub lobby to sync your progress across devices."}
+              : "Sign in from the Game Hub lobby to sync your account."}
           </p>
           <div className="flex items-center gap-2">
             {embedded && (
               <button
                 type="button"
                 onClick={() => bridgeRef.current?.exitToHub()}
-                className="rounded-lg border px-4 py-2 text-sm font-medium"
+                className="rounded-xl border border-[#FDE68A]/50 bg-[#14533D] px-4 py-2 text-sm font-bold text-[#FFFDF7]"
               >
                 Open Game Hub Lobby
               </button>
@@ -70,14 +72,14 @@ export function HubApp() {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="rounded-lg border px-4 py-2 text-sm font-medium"
+              className="rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-sm font-bold text-[#FFFDF7]"
             >
               Back
             </button>
           </div>
         </main>
       ) : (
-        <Home />
+        <TinselSketchApp initialRoomCode={roomMatch?.[1]} />
       )}
     </HubNavigationProvider>
   );
