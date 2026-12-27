@@ -385,13 +385,21 @@ export function TinselSketchApp({ initialRoomCode }: { initialRoomCode?: string 
   }, [activeRoomCode, playerId, applyRoomSnapshot]);
 
   const sendAction = useCallback(
-    async (code: string, payload: Record<string, unknown>): Promise<RoomSnapshot | null> => {
+    async (
+      code: string,
+      payload: Record<string, unknown>,
+      overridePlayerId?: string,
+    ): Promise<RoomSnapshot | null> => {
       setErrorMsg(null);
+      const effectivePlayerId = overridePlayerId || playerId || getOrCreatePlayerId();
+      if (!playerId && effectivePlayerId) {
+        setPlayerId(effectivePlayerId);
+      }
       try {
         const res = await fetch(`/api/rooms/${code}/action`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ playerId, ...payload }),
+          body: JSON.stringify({ playerId: effectivePlayerId, ...payload }),
         });
         const data = (await res.json().catch(() => null)) as
           | { room?: RoomSnapshot; error?: string }
@@ -544,6 +552,10 @@ export function TinselSketchApp({ initialRoomCode }: { initialRoomCode?: string 
       setErrorMsg("Enter your holiday name first!");
       return;
     }
+    const activePlayerId = playerId || getOrCreatePlayerId();
+    if (!playerId && activePlayerId) {
+      setPlayerId(activePlayerId);
+    }
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -554,7 +566,7 @@ export function TinselSketchApp({ initialRoomCode }: { initialRoomCode?: string 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId,
+          playerId: activePlayerId,
           name: cleanName,
           avatarId: selectedAvatarId,
         }),
@@ -588,17 +600,25 @@ export function TinselSketchApp({ initialRoomCode }: { initialRoomCode?: string 
       setErrorMsg("Enter your holiday name first!");
       return;
     }
+    const activePlayerId = playerId || getOrCreatePlayerId();
+    if (!playerId && activePlayerId) {
+      setPlayerId(activePlayerId);
+    }
     setBusy(true);
     setErrorMsg(null);
     try {
       window.localStorage.setItem(DISPLAY_NAME_KEY, cleanName);
       window.localStorage.setItem(AVATAR_ID_KEY, selectedAvatarId);
 
-      const joined = await sendAction(code, {
-        action: "join",
-        name: cleanName,
-        avatarId: selectedAvatarId,
-      });
+      const joined = await sendAction(
+        code,
+        {
+          action: "join",
+          name: cleanName,
+          avatarId: selectedAvatarId,
+        },
+        activePlayerId,
+      );
       if (joined) {
         playJoinChime();
         setEditingProfileInLobby(false);

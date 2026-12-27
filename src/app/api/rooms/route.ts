@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid player ID." }, { status: 400 });
     }
 
-    const session = await getServerSession();
+    const session = await getServerSession().catch(() => null);
     const snapshot = await createRoom({
       playerId,
       userId: session?.user.id ?? null,
@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
     if (err instanceof GameError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    console.error("[api/rooms] POST failed:", err);
     return NextResponse.json({ error: "Could not create room." }, { status: 500 });
   }
 }

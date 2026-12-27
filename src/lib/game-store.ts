@@ -186,15 +186,41 @@ async function ensureSchema(): Promise<void> {
       `;
       await sql`
         CREATE TABLE IF NOT EXISTS ts_players (
-          id TEXT PRIMARY KEY,
+          id TEXT NOT NULL,
           room_code TEXT NOT NULL REFERENCES ts_rooms(code) ON DELETE CASCADE,
           user_id TEXT,
           name TEXT NOT NULL,
           avatar_id TEXT NOT NULL,
           seat_order INTEGER NOT NULL,
           joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (room_code, id),
           UNIQUE (room_code, avatar_id)
         )
+      `;
+      await sql`
+        DO $$
+        DECLARE
+          pk_name TEXT;
+        BEGIN
+          SELECT conname INTO pk_name
+          FROM pg_constraint
+          WHERE conrelid = 'ts_players'::regclass
+            AND contype = 'p'
+            AND pg_get_constraintdef(oid) = 'PRIMARY KEY (id)'
+          LIMIT 1;
+          IF pk_name IS NOT NULL THEN
+            EXECUTE format('ALTER TABLE ts_players DROP CONSTRAINT IF EXISTS %I', pk_name);
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conrelid = 'ts_players'::regclass AND contype = 'p'
+            ) THEN
+              ALTER TABLE ts_players ADD PRIMARY KEY (room_code, id);
+            END IF;
+          END IF;
+        EXCEPTION
+          WHEN duplicate_table OR invalid_table_definition OR undefined_object THEN
+            NULL;
+        END $$;
       `;
       await sql`
         CREATE TABLE IF NOT EXISTS ts_chains (
@@ -795,6 +821,8 @@ export async function createRoom(params: {
   await sql`
     INSERT INTO ts_players (id, room_code, user_id, name, avatar_id, seat_order)
     VALUES (${params.playerId}, ${code}, ${params.userId ?? null}, ${cleanName}, ${params.avatarId}, 0)
+    ON CONFLICT (room_code, id)
+    DO UPDATE SET name = EXCLUDED.name, avatar_id = EXCLUDED.avatar_id
   `;
 
   return getRoomSnapshot(code, params.playerId);
@@ -876,9 +904,16 @@ export async function joinRoom(params: {
       await sql`
         INSERT INTO ts_players (id, room_code, user_id, name, avatar_id, seat_order)
         VALUES (${params.playerId}, ${normalized}, ${params.userId ?? null}, ${cleanName}, ${params.avatarId}, ${nextSeat})
+        ON CONFLICT (room_code, id)
+        DO UPDATE SET name = EXCLUDED.name, avatar_id = EXCLUDED.avatar_id
       `;
-    } catch {
-      throw new GameError("That avatar was just claimed! Pick a different character.", 409);
+    } catch (err) {
+      const pgCode =
+        err && typeof err === "object" && "code" in err ? String(err.code) : "";
+      if (pgCode === "23505") {
+        throw new GameError("That avatar was just claimed! Pick a different character.", 409);
+      }
+      throw err;
     }
     await sql`
       UPDATE ts_rooms SET version = version + 1, updated_at = NOW() WHERE code = ${normalized}

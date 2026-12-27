@@ -30,7 +30,7 @@ export async function POST(
 
     switch (action) {
       case "join": {
-        const session = await getServerSession();
+        const session = await getServerSession().catch(() => null);
         const room = await joinRoom({
           code,
           playerId,
@@ -109,6 +109,7 @@ export async function POST(
     if (err instanceof GameError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    console.error("[api/rooms/[code]/action] POST failed:", err);
     return NextResponse.json({ error: "Action failed. Please try again." }, { status: 500 });
   }
 }
