@@ -1576,6 +1576,7 @@ export function TinselSketchApp({ initialRoomCode }: { initialRoomCode?: string 
               slide={currentRevealSlide}
               onToggleHeart={(id) => void handleToggleHeart(id)}
               heartPending={heartPending}
+              stagedReveal
             />
 
             {/* Host Synced Slideshow Controls (Bottom Thumb Zone) */}

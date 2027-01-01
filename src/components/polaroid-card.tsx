@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Download, Heart, Share2, Sparkles } from "lucide-react";
 import { FestiveAvatarBadge } from "@/lib/avatars";
 import type { PolaroidSlide } from "@/lib/game-types";
@@ -9,7 +9,9 @@ import {
   downloadPolaroidPng,
   sharePolaroidPng,
 } from "@/lib/polaroid-export";
-import { playTapSound } from "@/lib/sound";
+import { playPolaroidFlipSound, playTapSound } from "@/lib/sound";
+
+const DRAWING_REVEAL_DELAY_MS = 1600;
 
 export interface AwardBadge {
   rank: 1 | 2 | 3;
@@ -48,16 +50,39 @@ export function PolaroidCard({
   onToggleHeart,
   heartPending = false,
   compact = false,
+  stagedReveal = false,
 }: {
   slide: PolaroidSlide;
   award?: AwardBadge;
   onToggleHeart?: (slideId: string) => void;
   heartPending?: boolean;
   compact?: boolean;
+  /** When true (slideshow), shows description first then pops in the drawing. */
+  stagedReveal?: boolean;
 }) {
   const [exporting, setExporting] = useState<"download" | "share" | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [heartPulse, setHeartPulse] = useState(false);
+  const [drawingRevealed, setDrawingRevealed] = useState<boolean>(() => !stagedReveal);
+
+  useEffect(() => {
+    if (!stagedReveal || drawingRevealed) return;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const delay = prefersReduced ? 400 : DRAWING_REVEAL_DELAY_MS;
+    const timer = window.setTimeout(() => {
+      setDrawingRevealed(true);
+      playPolaroidFlipSound();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [stagedReveal, drawingRevealed]);
+
+  const handleRevealNow = () => {
+    if (drawingRevealed) return;
+    setDrawingRevealed(true);
+    playPolaroidFlipSound();
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -126,20 +151,56 @@ export function PolaroidCard({
         </div>
       )}
 
-      {/* Strictly 1:1 Square Photo */}
+      {/* Strictly 1:1 Square Photo Frame */}
       <div className="relative aspect-square w-full overflow-hidden rounded-lg border-2 border-[#E5DAC5] bg-white shadow-inner">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={slide.drawingDataUrl}
-          alt={slide.caption}
-          className="h-full w-full object-contain"
-        />
+        {drawingRevealed ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={slide.drawingDataUrl}
+              alt={slide.caption}
+              className={`h-full w-full object-contain ${
+                stagedReveal ? "animate-drawing-pop" : ""
+              }`}
+            />
+            {stagedReveal && (
+              <div
+                aria-hidden="true"
+                className="animate-polaroid-flash pointer-events-none absolute inset-0 bg-[#FFFDF7]"
+              />
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleRevealNow}
+            className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-b from-[#0D3B2E] to-[#092A20] p-6 text-center text-[#FFFDF7] transition-opacity active:opacity-90"
+          >
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A]/40 bg-[#14533D]/90 px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#FDE68A] uppercase">
+              <Sparkles className="h-3.5 w-3.5" />
+              {slide.isOriginalPrompt ? "Original Prompt" : `${slide.writerName} wrote`}
+            </span>
+
+            <p className="animate-caption-enter font-hand text-4xl leading-snug font-bold text-[#FFFDF7] drop-shadow sm:text-5xl">
+              &ldquo;{slide.caption}&rdquo;
+            </p>
+
+            <div className="mt-2 flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-[#FDE68A]">
+              <FestiveAvatarBadge avatarId={slide.artistAvatarId} size="xs" />
+              <span>Developing {slide.artistName}&apos;s drawing…</span>
+            </div>
+
+            <span className="text-[11px] font-bold text-white/55">
+              Tap to pop it in now
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Polaroid Chin: Handwritten Caption */}
       <div className={`${compact ? "pt-3" : "pt-4"} px-1 text-center`}>
         <p
-          className={`font-hand leading-tight font-bold text-slate-800 ${
+          className={`animate-caption-enter font-hand leading-tight font-bold text-slate-800 ${
             compact ? "text-2xl" : "text-3xl sm:text-4xl"
           }`}
         >
@@ -167,7 +228,11 @@ export function PolaroidCard({
           </div>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 text-right">
+        <div
+          className={`flex min-w-0 items-center gap-2 text-right transition-opacity duration-300 ${
+            drawingRevealed ? "opacity-100" : "opacity-50"
+          }`}
+        >
           <div className="min-w-0">
             <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
               Drawn by

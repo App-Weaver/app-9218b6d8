@@ -197,6 +197,53 @@ body {
   animation: heart-beat 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes caption-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-caption-enter {
+  animation: caption-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes drawing-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) rotate(-2.5deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) rotate(0.6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-drawing-pop {
+  animation: drawing-pop 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes polaroid-flash {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-polaroid-flash {
+  animation: polaroid-flash 420ms ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
